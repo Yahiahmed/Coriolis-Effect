@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Coriolis Effect Simulation</title>
+    <!-- Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-100 font-sans text-slate-800 flex flex-col lg:flex-row h-screen overflow-hidden">
+    
+    <!-- Simulation Area (Left/Top) -->
+    <div class="flex-grow flex items-center justify-center p-4 min-h-[50vh] overflow-y-auto">
+        <div class="relative shadow-2xl rounded-2xl overflow-hidden bg-white border border-slate-200 flex-shrink-0 w-full max-w-[650px]">
+            <canvas id="simCanvas" width="800" height="800" class="w-full aspect-square object-contain bg-white block"></canvas>
+            
+            <!-- On-canvas Status Badge -->
+            <div class="absolute top-4 left-4 bg-white/90 backdrop-blur px-3 py-1.5 rounded-lg shadow-sm text-sm font-semibold border border-slate-200 flex items-center gap-2">
+                <span class="relative flex h-3 w-3">
+                    <span id="statusPing" class="absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75 hidden"></span>
+                    <span id="statusDot" class="relative inline-flex rounded-full h-3 w-3 bg-slate-400"></span>
+                </span>
+                Time: <span id="timeDisplay">0.0</span>s
+            </div>
+        </div>
+    </div>
+
+    <!-- Control Panel (Right/Bottom) -->
+    <div class="w-full lg:w-[400px] bg-white border-l border-slate-200 p-6 flex flex-col overflow-y-auto shadow-[-4px_0_15px_-3px_rgba(0,0,0,0.05)] z-10">
+        <div class="mb-6">
+            <h1 class="text-2xl font-bold text-slate-900 mb-1">Coriolis Effect</h1>
+            <p class="text-sm text-slate-500">Interactive Physics Simulation</p>
+        </div>
+
+        <div class="space-y-6 flex-grow">
+            <!-- Reference Frame Selector -->
+            <div class="bg-slate-50 p-4 rounded-xl border border-slate-100">
+                <h3 class="text-sm font-bold text-slate-700 uppercase tracking-wider mb-3 flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+                    Reference Frame
+                </h3>
+                <div class="flex bg-slate-200 p-1 rounded-lg">
+                    <button id="btnPlatform" class="flex-1 py-2 text-sm font-medium rounded-md transition-all flex items-center justify-center gap-2 bg-white shadow-sm text-blue-600">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path><path d="M2 12h20"></path></svg>
+                        Observer on Earth
+                    </button>
+                    <button id="btnSpace" class="flex-1 py-2 text-sm font-medium rounded-md transition-all flex items-center justify-center gap-2 text-slate-500 hover:text-slate-700">
+                        Space Observer
+                    </button>
+                </div>
+                <div id="expectedPathContainer" class="mt-4 text-sm text-slate-600 flex items-center gap-2">
+                    <label class="flex items-center gap-2 cursor-pointer">
+                        <input type="checkbox" id="chkExpected" checked class="rounded text-blue-600 focus:ring-blue-500 cursor-pointer w-4 h-4"/>
+                        Show intended path (dotted)
+                    </label>
+                </div>
+            </div>
+
+            <!-- Variables -->
+            <div class="space-y-5">
+                <div>
+                    <div class="flex justify-between mb-1">
+                        <label class="text-sm font-semibold text-slate-700">Platform Rotation (?)</label>
+                        <span id="valOmega" class="text-sm text-blue-600 font-mono">0.5 rad/s</span>
+                    </div>
+                    <input type="range" id="sliderOmega" min="-1" max="1" step="0.1" value="0.5" class="w-full accent-blue-600 cursor-pointer"/>
+                    <div class="flex justify-between mt-1 text-xs text-slate-400 font-medium">
+                        <span>CW (South)</span>
+                        <span>Zero</span>
+                        <span>CCW (North)</span>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="flex justify-between mb-1">
+                        <label class="text-sm font-semibold text-slate-700">Object Speed (v)</label>
+                        <span id="valSpeed" class="text-sm text-blue-600 font-mono">100 px/s</span>
+                    </div>
+                    <input type="range" id="sliderSpeed" min="50" max="300" step="10" value="100" class="w-full accent-blue-600 cursor-pointer"/>
+                </div>
+            </div>
+
+            <!-- Playback Controls -->
+            <div class="flex gap-3 pt-4 border-t border-slate-100">
+                <button id="btnPlay" class="flex-1 py-3 px-4 rounded-xl font-bold flex items-center justify-center gap-2 text-white transition-all bg-blue-600 hover:bg-blue-700 shadow-md hover:shadow-lg">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg> 
+                    Launch Object
+                </button>
+                <button id="btnReset" class="py-3 px-4 rounded-xl font-bold bg-slate-100 text-slate-600 hover:bg-slate-200 transition-colors flex items-center justify-center gap-2" title="Reset Simulation">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></svg> 
+                    Reset
+                </button>
+            </div>
+        </div>
+
+        <!-- Educational Info Box -->
+        <div class="mt-6 bg-blue-50 border border-blue-100 rounded-xl p-4 text-sm text-blue-900 leading-relaxed">
+            <div class="flex items-start gap-2 mb-2 font-bold text-blue-700">
+                <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mt-0.5 shrink-0"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg> 
+                Observation
+            </div>
+            <p id="infoText"></p>
+        </div>
+    </div>
+
+    <!-- Application Logic Script -->
+    <script>
+        // Simulation State
+        const R = 300; // Radius of turntable
+        const CANVAS_SIZE = 800;
+        const CENTER = CANVAS_SIZE / 2;
+
+        let omega = 0.5;
+        let speed = 100;
+        let viewMode = 'platform';
+        let isRunning = false;
+        let showExpectedPath = true;
+        let time = 0;
+        let lastTime = 0;
+        let reqId = null;
+
+        // DOM Elements
+        const canvas = document.getElementById('simCanvas');
+        const ctx = canvas.getContext('2d');
+        const timeDisplay = document.getElementById('timeDisplay');
+        const statusPing = document.getElementById('statusPing');
+        const statusDot = document.getElementById('statusDot');
+        
+        const btnPlatform = document.getElementById('btnPlatform');
+        const btnSpace = document.getElementById('btnSpace');
+        const expectedPathContainer = document.getElementById('expectedPathContainer');
+        const chkExpected = document.getElementById('chkExpected');
+        
+        const sliderOmega = document.getElementById('sliderOmega');
+        const valOmega = document.getElementById('valOmega');
+        
+        const sliderSpeed = document.getElementById('sliderSpeed');
+        const valSpeed = document.getElementById('valSpeed');
+        
+        const btnPlay = document.getElementById('btnPlay');
+        const btnReset = document.getElementById('btnReset');
+        const infoText = document.getElementById('infoText');
+
+        // Event Listeners
+        btnPlatform.addEventListener('click', () => setViewMode('platform'));
+        btnSpace.addEventListener('click', () => setViewMode('space'));
+        chkExpected.addEventListener('change', (e) => { 
+            showExpectedPath = e.target.checked; 
+            drawCanvas(); 
+        });
+        
+        sliderOmega.addEventListener('input', (e) => { 
+            omega = parseFloat(e.target.value); 
+            valOmega.innerText = `${omega.toFixed(1)} rad/s`; 
+            resetSim(); 
+            updateInfo(); 
+        });
+        
+        sliderSpeed.addEventListener('input', (e) => { 
+            speed = parseInt(e.target.value); 
+            valSpeed.innerText = `${speed} px/s`; 
+            resetSim(); 
+        });
+        
+        btnPlay.addEventListener('click', togglePlay);
+        btnReset.addEventListener('click', resetSim);
+
+        // Core Functions
+        function setViewMode(mode) {
+            viewMode = mode;
+            if (mode === 'platform') {
+                btnPlatform.className = 'flex-1 py-2 text-sm font-medium rounded-md transition-all flex items-center justify-center gap-2 bg-white shadow-sm text-blue-600';
+                btnSpace.className = 'flex-1 py-2 text-sm font-medium rounded-md transition-all flex items-center justify-center gap-2 text-slate-500 hover:text-slate-700';
+                expectedPathContainer.style.display = 'flex';
+            } else {
+                btnPlatform.className = 'flex-1 py-2 text-sm font-medium rounded-md transition-all flex items-center justify-center gap-2 text-slate-500 hover:text-slate-700';
+                btnSpace.className = 'flex-1 py-2 text-sm font-medium rounded-md transition-all flex items-center justify-center gap-2 bg-slate-800 shadow-sm text-white';
+                expectedPathContainer.style.display = 'none';
+            }
+            drawCanvas();
+        }
+
+        function togglePlay() {
+            if (time >= R / speed) {
+                time = 0; // Reset to center if at edge
+            }
+            isRunning = !isRunning;
+            updatePlayButton();
+            if (isRunning) {
+                lastTime = performance.now();
+                reqId = requestAnimationFrame(animate);
+            } else {
+                cancelAnimationFrame(reqId);
+            }
+        }
+
+        function resetSim() {
+            time = 0;
+            isRunning = false;
+            updatePlayButton();
+            cancelAnimationFrame(reqId);
+            drawCanvas();
+        }
+
+        function updatePlayButton() {
+            if (isRunning) {
+                btnPlay.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect></svg> Pause`;
+                btnPlay.className = 'flex-1 py-3 px-4 rounded-xl font-bold flex items-center justify-center gap-2 text-white transition-all bg-amber-500 hover:bg-amber-600';
+                statusPing.classList.remove('hidden');
+                statusPing.classList.add('animate-ping');
+                statusDot.classList.replace('bg-slate-400', 'bg-green-500');
+            } else {
+                btnPlay.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg> Launch Object`;
+                btnPlay.className = 'flex-1 py-3 px-4 rounded-xl font-bold flex items-center justify-center gap-2 text-white transition-all bg-blue-600 hover:bg-blue-700 shadow-md hover:shadow-lg';
+                statusPing.classList.add('hidden');
+                statusPing.classList.remove('animate-ping');
+                statusDot.classList.replace('bg-green-500', 'bg-slate-400');
+            }
+        }
+
+        function updateInfo() {
+            if (omega === 0) {
+                infoText.innerHTML = 'The platform is stationary. The object travels in a straight line towards the target in both reference frames.';
+            } else {
+                const hemisphere = omega > 0 ? 'Northern' : 'Southern';
+                const deflectionDir = omega > 0 ? 'RIGHT' : 'LEFT';
+                infoText.innerHTML = `Simulating the <strong class="text-blue-800">${hemisphere} Hemisphere</strong>.<br><br>Because the platform rotates ${omega > 0 ? 'counter-clockwise' : 'clockwise'}, an observer on the platform sees the object deflect to the <strong class="bg-blue-200 px-1 rounded">${deflectionDir}</strong> of its intended path.`;
+            }
+        }
+
+        // Animation Loop
+        function animate(now) {
+            if (!isRunning) return;
+            
+            const dt = (now - lastTime) / 1000;
+            lastTime = now;
+            
+            time += dt;
+            const maxTime = R / speed;
+            
+            // Stop at edge
+            if (time >= maxTime) {
+                time = maxTime;
+                isRunning = false;
+                updatePlayButton();
+            }
+            
+            drawCanvas();
+            
+            if (isRunning) {
+                reqId = requestAnimationFrame(animate);
+            }
+        }
+
+        // Render Canvas
+        function drawCanvas() {
+            timeDisplay.innerText = time.toFixed(1);
+            
+            ctx.clearRect(0, 0, CANVAS_SIZE, CANVAS_SIZE);
+            ctx.save();
+            ctx.translate(CENTER, CENTER);
+            ctx.scale(1, -1); // Standard Cartesian: +Y is Up
+
+            const t = time;
+            const w = omega;
+            const v = speed;
+
+            // 1. Background
+            ctx.fillStyle = viewMode === 'space' ? '#0f172a' : '#f8fafc';
+            ctx.fillRect(-CENTER, -CENTER, CANVAS_SIZE, CANVAS_SIZE);
+
+            // 2. Platform
+            ctx.save();
+            if (viewMode === 'space') {
+                ctx.rotate(w * t); // Rotate forward
+            }
+            
+            // Base
+            ctx.beginPath();
+            ctx.arc(0, 0, R, 0, 2 * Math.PI);
+            ctx.fillStyle = viewMode === 'space' ? '#1e293b' : '#e2e8f0';
+            ctx.fill();
+            ctx.lineWidth = 4;
+            ctx.strokeStyle = '#3b82f6';
+            ctx.stroke();
+
+            // Spokes
+            ctx.lineWidth = 1;
+            ctx.strokeStyle = viewMode === 'space' ? '#334155' : '#cbd5e1';
+            for (let i = 0; i < 12; i++) {
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.lineTo(R * Math.cos(i * Math.PI / 6), R * Math.sin(i * Math.PI / 6));
+                ctx.stroke();
+            }
+            
+            // Rings
+            ctx.beginPath(); ctx.arc(0, 0, R*0.33, 0, 2*Math.PI); ctx.stroke();
+            ctx.beginPath(); ctx.arc(0, 0, R*0.66, 0, 2*Math.PI); ctx.stroke();
+
+            // Target Box
+            ctx.beginPath();
+            ctx.arc(R, 0, 10, 0, 2 * Math.PI);
+            ctx.fillStyle = '#10b981';
+            ctx.fill();
+            
+            // Target Text (unflip text so it's readable)
+            ctx.save();
+            ctx.translate(R + 15, 0);
+            ctx.scale(1, -1);
+            ctx.fillStyle = viewMode === 'space' ? '#4ade80' : '#059669';
+            ctx.font = 'bold 16px sans-serif';
+            ctx.fillText('Target', 0, 5);
+            ctx.restore();
+
+            ctx.restore();
+
+            // 3. Trajectory & Object
+            ctx.lineWidth = 3;
+            let objX, objY;
+
+            if (viewMode === 'space') {
+                // Moving straight towards target along local X axis
+                objX = v * t;
+                objY = 0;
+
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                ctx.lineTo(objX, objY);
+                ctx.strokeStyle = '#f59e0b';
+                ctx.stroke();
+
+            } else {
+                // Follow curved path relative to the rotating frame
+                objX = v * t * Math.cos(-w * t);
+                objY = v * t * Math.sin(-w * t);
+
+                if (showExpectedPath) {
+                    ctx.beginPath();
+                    ctx.moveTo(0, 0);
+                    ctx.lineTo(R, 0);
+                    ctx.strokeStyle = '#94a3b8';
+                    ctx.setLineDash([10, 10]);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+                }
+
+                ctx.beginPath();
+                ctx.moveTo(0, 0);
+                for (let timeStep = 0; timeStep <= t; timeStep += 0.05) {
+                    const px = v * timeStep * Math.cos(-w * timeStep);
+                    const py = v * timeStep * Math.sin(-w * timeStep);
+                    ctx.lineTo(px, py);
+                }
+                ctx.strokeStyle = '#ef4444';
+                ctx.stroke();
+            }
+
+            // Object Draw
+            ctx.beginPath();
+            ctx.arc(objX, objY, 8, 0, 2 * Math.PI);
+            ctx.fillStyle = '#f59e0b';
+            ctx.fill();
+            ctx.strokeStyle = '#fff';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
+        // Initialize state on load
+        updateInfo();
+        drawCanvas();
+    </script>
+</body>
+</html>
